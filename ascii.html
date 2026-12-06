@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASCII box options</title>
+    <meta name="robots" content="noindex">
+    <link rel="icon" href="favicon.ico">
+    <style>
+        :root {
+            --font-main: 'Outfit', sans-serif;
+            --color-text: #e0e0e0;
+            --color-muted: #a0a0a0;
+            --color-bg: #111111;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: var(--font-main, sans-serif);
+            color: var(--color-text);
+            background: var(--color-bg);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .container {
+            max-width: 1560px;
+            margin: 0 auto;
+            padding: 60px 32px 120px;
+        }
+
+        h1 {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .intro {
+            font-size: 14px;
+            color: var(--color-muted);
+            margin-bottom: 48px;
+        }
+
+        .intro a,
+        .label a {
+            color: inherit;
+        }
+
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
+            gap: 48px 32px;
+        }
+
+        .label {
+            display: flex;
+            align-items: baseline;
+            gap: 12px;
+            margin-bottom: 6px;
+            font-family: monospace;
+            font-size: 13px;
+            color: var(--color-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .label .num {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--color-text);
+        }
+
+        .label a {
+            margin-left: auto;
+            font-size: 11px;
+            opacity: 0.7;
+        }
+
+        .label a:hover {
+            opacity: 1;
+        }
+
+        .note {
+            font-size: 13px;
+            color: var(--color-muted);
+            margin-bottom: 12px;
+            min-height: 2.6em;
+            line-height: 1.3;
+        }
+
+        .ascii-box {
+            width: 100%;
+            height: 280px;
+            overflow: hidden;
+            border: 1px solid #2a2a2a;
+        }
+
+        @media (max-width: 620px) {
+            .container {
+                padding: 40px 20px 80px;
+            }
+
+            .ascii-box {
+                height: 200px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>ASCII box options</h1>
+        <p class="intro">Move the cursor over each one. The homepage shows the jellyfish only; the rest are
+            tryouts.</p>
+        <div id="grid"></div>
+    </div>
+
+    <script src="places-data.js"></script>
+    <script src="ascii-scenes.js"></script>
+    <script>
+        const grid = document.getElementById('grid');
+        Object.entries(AsciiScenes.scenes).forEach(([name, scene], i) => {
+            const wrap = document.createElement('div');
+            wrap.innerHTML = `
+                <div class="label">
+                    <span class="num">${i + 1}</span>
+                    <span>${scene.label}</span>
+                    <a href="index.html#${name}">on the homepage</a>
+                </div>
+                <div class="note">${scene.note}</div>
+                <div class="ascii-box"></div>
+            `;
+            grid.appendChild(wrap);
+            AsciiScenes.run(wrap.querySelector('.ascii-box'), name);
+        });
+    </script>
+</body>
+
+</html>

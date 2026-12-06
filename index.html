@@ -297,19 +297,23 @@
         </footer>
     </div>
 
+    <script src="places-data.js"></script>
+    <script src="ascii-scenes.js"></script>
     <script>
         const container = document.getElementById('ascii-container');
         const canvas = document.createElement('canvas');
         container.appendChild(canvas);
         const ctx = canvas.getContext('2d');
 
-        const MODES = ['waves', 'bourse', 'photo', 'hopper'];
+        // The rotation. Jellyfish only for now; move names over from RETIRED to bring them back.
+        const MODES = ['jelly'];
+        const RETIRED = ['waves', 'bourse', 'photo', 'hopper'];  // still reachable as index.html#waves etc.
         const HISTORY_KEY = 'asciiModeHistory';
         const MEMORY = MODES.length - 1;  // remember last N-1 shown
 
         const MODE = (() => {
             const fromHash = location.hash.replace('#', '');
-            if (MODES.includes(fromHash)) return fromHash;
+            if (MODES.includes(fromHash) || RETIRED.includes(fromHash) || window.AsciiScenes?.scenes[fromHash]) return fromHash;
             let history = [];
             try {
                 history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
@@ -318,7 +322,7 @@
             const pool = available.length ? available : MODES;
             const chosen = pool[Math.floor(Math.random() * pool.length)];
             history.push(chosen);
-            if (history.length > MEMORY) history = history.slice(-MEMORY);
+            history = MEMORY ? history.slice(-MEMORY) : [];
             try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch { }
             return chosen;
         })();
@@ -327,8 +331,15 @@
             if (location.hash) location.hash = '';
             location.reload();
         }
-        container.addEventListener('click', cycleMode);
-        document.querySelector('.ascii-caption')?.addEventListener('click', cycleMode);
+        const caption = document.querySelector('.ascii-caption');
+        if (MODES.length > 1) {
+            container.addEventListener('click', cycleMode);
+            caption?.addEventListener('click', cycleMode);
+        } else {
+            // nothing to cycle to
+            container.style.cursor = 'default';
+            if (caption) caption.hidden = true;
+        }
 
         if (MODE === 'photo' || MODE === 'hopper') {
             const photoImg = new Image();
@@ -364,6 +375,12 @@
             photoImg.onload = drawPhoto;
             window.addEventListener('resize', drawPhoto);
             drawPhoto();
+        } else if (window.AsciiScenes?.scenes[MODE]) {
+
+            // jellyfish and friends live in ascii-scenes.js
+            canvas.remove();
+            AsciiScenes.run(container, MODE);
+
         } else {
 
         const chars = MODE === 'bourse'
