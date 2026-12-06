@@ -100,6 +100,38 @@
             border: 1px solid #2a2a2a;
         }
 
+        .wide {
+            grid-column: 1 / -1;
+        }
+
+        .summon {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            margin-top: 12px;
+            font-family: monospace;
+            font-size: 12px;
+            color: var(--color-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .summon button {
+            font: inherit;
+            letter-spacing: inherit;
+            text-transform: inherit;
+            color: var(--color-text);
+            background: none;
+            border: 1px solid #3a3a3a;
+            padding: 7px 12px;
+            cursor: pointer;
+        }
+
+        .summon button:hover {
+            border-color: #888;
+        }
+
         @media (max-width: 620px) {
             .container {
                 padding: 40px 20px 80px;
@@ -115,7 +147,8 @@
 <body>
     <div class="container">
         <h1>ASCII box options</h1>
-        <p class="intro">Move the cursor over each one. The homepage shows the jellyfish only; the rest are
+        <p class="intro">Move the cursor over each one. The homepage shows the jellyfish, with a random visitor
+            swimming through every so often. Click a name under the first box to send one in now. The rest are
             tryouts.</p>
         <div id="grid"></div>
     </div>
@@ -136,7 +169,21 @@
                 <div class="ascii-box"></div>
             `;
             grid.appendChild(wrap);
-            AsciiScenes.run(wrap.querySelector('.ascii-box'), name);
+            const S = AsciiScenes.run(wrap.querySelector('.ascii-box'), name);
+            if (scene.visitors) {
+                // full width, with a button per visitor
+                wrap.className = 'wide';
+                const row = document.createElement('div');
+                row.className = 'summon';
+                row.append('Send in');
+                scene.visitors.forEach((v) => {
+                    const b = document.createElement('button');
+                    b.textContent = v.label;
+                    b.addEventListener('click', () => S.d.summon(v.name));
+                    row.appendChild(b);
+                });
+                wrap.appendChild(row);
+            }
         });
     </script>
 </body>

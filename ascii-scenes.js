@@ -156,13 +156,329 @@ window.AsciiScenes = (() => {
 
     const scenes = {};
 
+    // ---------- visitors that swim through behind the jellyfish ----------
+    // Each one is drawn in its own coordinates: u runs forward along the body, w runs
+    // down, both in units of v.s pixels. shape() returns the brightness at (u, w).
+    // They stay dimmer than the jellyfish so they read as further away.
+
+    // A tapering flipper from (ru, rw) at angle th (0 is forward, PI/2 is down).
+    function blade(u, w, ru, rw, th, len, wid) {
+        const dx = Math.cos(th), dy = Math.sin(th);
+        const pu = u - ru, pw = w - rw;
+        const a = pu * dx + pw * dy;
+        if (a < 0 || a > len) return 0;
+        return Math.abs(pu * dy - pw * dx) < wid * (1 - 0.75 * a / len) ? 1 : 0;
+    }
+
+    // Where a point of the body (u forward, w down) is on screen.
+    function local(v, u, w) {
+        const ca = Math.cos(v.tilt), sa = Math.sin(v.tilt);
+        return [v.x + v.dir * (u * ca - w * sa) * v.s, v.y + (u * sa + w * ca) * v.s];
+    }
+
+    const VISITORS = {
+        // Seen from above: a wide diamond with two horns and a whip tail.
+        manta: {
+            label: 'Manta ray',
+            spawn: (S) => ({ s: S.h * rand(0.29, 0.34), speed: rand(34, 44), y: rand(0.44, 0.56) * S.h, front: 0.9, reach: 2.2 }),
+            step(v, dt, t) {
+                v.ph += dt * 1.8;
+                v.tilt = 0.16 * Math.sin(t * 0.35 + v.seed);
+
+                // Trail: a glowing ribbon off each wingtip and sparks shed along the back edge and tail.
+                v.trail = v.trail || [];
+                v.emit = (v.emit || 0) + dt;
+                const f = 0.8 + 0.2 * Math.cos(v.ph);
+                const tipU = -0.3 - 0.14 * Math.sin(v.ph - 1.1) * f * f;
+                while (v.emit > 0.03) {
+                    v.emit -= 0.03;
+                    for (let side = -1; side <= 1; side += 2) {
+                        const [x, y] = local(v, tipU, side * f);
+                        v.trail.push({ x, y, born: t, life: 3.6, vx: 0, vy: side * 2.5, ribbon: true, tw: 0 });
+                    }
+                    if (Math.random() < 0.8) {
+                        const tail = Math.random() < 0.35;
+                        const w = tail ? rand(-0.06, 0.06) : rand(-0.9, 0.9) * f;
+                        const u = tail ? rand(-2.0, -1.2) : -0.75 + 0.45 * Math.pow(Math.max(0, (Math.abs(w) / f - 0.06) / 0.94), 0.45);
+                        const [x, y] = local(v, u, w);
+                        v.trail.push({ x, y, born: t, life: rand(1.2, 3.4), vx: rand(-5, 5), vy: rand(-6, 6), ribbon: false, tw: rand(0, TAU) });
+                    }
+                }
+                while (v.trail.length && t - v.trail[0].born > 3.6) v.trail.shift();
+            },
+            extra(S, v, t, dt) {
+                for (const p of v.trail) {
+                    const age = t - p.born;
+                    if (age > p.life) continue;
+                    const k = 1 - age / p.life;
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    if (p.ribbon) S.dot(p.x, p.y + Math.sin(age * 2.2 + p.x * 0.03) * age * 1.5, 0.85 * Math.pow(k, 1.5));
+                    else S.dot(p.x, p.y, 0.85 * k * (0.55 + 0.45 * Math.sin(p.tw + t * 9)), k > 0.5 ? '*' : '·');
+                }
+            },
+            shape(u, w, v, t) {
+                const aw = Math.abs(w);
+                const ww = aw / (0.8 + 0.2 * Math.cos(v.ph));           // wings look shorter mid-stroke
+                const uu = u + 0.14 * Math.sin(v.ph - 1.1) * aw * aw;   // and the tips trail behind
+                let h = 0;
+                // wide shoulders in front, tips swept back, hollow trailing edge
+                if (uu <= 0.62 && uu > 0.55) h = 0.18;
+                else if (uu <= 0.55 && uu >= -0.3) h = 0.18 + 0.82 * Math.pow((0.55 - uu) / 0.85, 0.6);
+                else if (uu < -0.3 && uu >= -0.75) h = 0.06 + 0.94 * Math.pow((uu + 0.75) / 0.45, 2.2);
+                let val = 0;
+                if (h > 0 && ww < h) {
+                    const e = ww / h;
+                    val = 0.24 + 0.3 * e * e * e + 0.04 * Math.sin(aw * 16 - uu * 7);  // bright rim, faint ribs across the wings
+                    if (aw < 0.13) val = Math.max(val, 0.42);                          // thick body down the middle
+                    if (aw < 0.045 && uu < 0.3) val = 0.52;                            // spine
+                    if (aw > 0.13 && aw < 0.66 && Math.abs(uu - 0.3 + 0.5 * aw) < 0.075) val = 0.62;  // pale shoulder blaze
+                    if (uu > 0.5 && aw < 0.1) val = 0.1;                               // mouth
+                    if (Math.hypot(uu - 0.47, aw - 0.19) < 0.065) val = 0.85;          // eyes
+                }
+                if (u > 0.55 && u < 0.9 && aw > 0.09 && aw < 0.21 - (u - 0.55) * 0.2) val = Math.max(val, 0.5);  // horns
+                if (u < -0.7 && u > -2.1) {
+                    const a = -0.7 - u;
+                    const q = (w - 0.07 * a * Math.sin(a * 3.5 - t * 1.6)) / v.thin;
+                    val = Math.max(val, 0.45 * Math.exp(-q * q) * (1 - 0.4 * a));
+                }
+                return val;
+            },
+        },
+
+        // Side on and far too big for the box: flat head, spotted back, pale belly, tall tail.
+        shark: {
+            label: 'Whale shark',
+            spawn: (S) => ({ s: S.h * rand(0.2, 0.23), speed: rand(32, 38), y: rand(0.46, 0.54) * S.h, front: 4.6, reach: 5.4 }),
+            step(v, dt, t) {
+                v.ph += dt * 1.5;
+                // It comes up out of the deep: small and faint at first, full size about 14 s in.
+                v.s0 = v.s0 || v.s;
+                v.far = v.far === undefined ? 1 : Math.max(0, v.far - dt / 14);
+                const near = 1 - v.far * v.far;
+                v.s = v.s0 * (0.6 + 0.4 * near);
+                v.gain = 0.4 + 0.6 * near;
+                v.tilt = 0.1 * Math.sin(t * 0.22 + v.seed) - 0.12 * v.far;  // slow dives and climbs
+                if (!v.pilots) {
+                    v.pilots = [[5.0, 0.35], [3.3, 1.3], [2.7, 1.6], [1.5, 1.35], [0.4, 1.2], [-1.2, -0.95], [3.9, -0.95]]
+                        .map(([u, w]) => ({ u, w, ph: rand(0, TAU) }));
+                }
+            },
+            extra(S, v, t) {
+                // little pilot fish keeping station around it
+                const head = v.dir > 0 ? '>' : '<', body = v.dir > 0 ? '<' : '>';
+                for (const f of v.pilots) {
+                    const [x, y] = local(v, f.u + 0.14 * Math.sin(t * 1.3 + f.ph), f.w + 0.09 * Math.sin(t * 2.1 + f.ph * 2));
+                    const cx = Math.floor(x / S.charW), cy = Math.floor(y / S.charH);
+                    S.put(cx, cy, 0.8 * v.gain, head);
+                    S.put(cx - v.dir, cy, 0.6 * v.gain, body);
+                    S.put(cx - 2 * v.dir, cy, 0.45 * v.gain, head);
+                }
+            },
+            shape(u, w0, v, t) {
+                if (u > 4.6 || u < -5.3) return 0;
+                const xx = (4.6 - u) / 8.2;  // 0 at the snout, 1 where the tail fin starts
+                const w = w0 - 0.3 * Math.pow(xx, 1.8) * Math.sin(v.ph - xx * 3.2);  // a ripple runs down the body to the tail
+                let val = 0;
+                if (xx <= 1) {
+                    let r = xx < 0.35
+                        ? 0.5 + 0.5 * Math.pow(Math.sin((xx / 0.35) * Math.PI / 2), 0.8)
+                        : 0.12 + 0.88 * Math.pow(1 - (xx - 0.35) / 0.65, 1.3);
+                    if (xx < 0.03) r *= 0.55 + 0.45 * Math.sqrt(xx / 0.03);  // blunt snout
+                    const top = r * 0.78;
+                    if (w > -top && w < r) {
+                        const wn = w < 0 ? w / top : w / r;  // -1 along the back, 1 along the belly
+                        if (wn > 0.4) {
+                            val = 0.42 + 0.1 * wn;  // pale belly
+                        } else {
+                            val = wn < -0.8 ? 0.36 : 0.24;
+                            // staggered rows of pale spots
+                            const row = Math.round(w / 0.25);
+                            const fu = (((u / 0.36 + (row & 1) * 0.5) % 1) + 1) % 1;
+                            if (xx > 0.05 && Math.abs(w / 0.25 - row) < 0.32 && Math.abs(fu - 0.5) < 0.16) val = 0.6;
+                        }
+                        if (u < 2.95 && u > 2.2 && wn > -0.45 && wn < 0.55 && ((2.95 - u) / 0.15) % 1 < 0.5) val = 0.1;  // gill slits
+                        if (xx < 0.045 && wn > 0 && wn < 0.3) val = 0.06;      // wide mouth
+                        if (Math.hypot(u - 3.94, w + 0.05) < 0.085) val = 0.85;  // eye
+                    }
+                }
+                const f = 0.82 + 0.18 * Math.cos(v.ph);  // the tail sweeps side to side, so side on it shortens and lengthens
+                const fins =
+                    blade(u, w, 0.4, -0.45, -2.25, 1.25, 0.55)                               // big dorsal
+                    || blade(u, w, -1.75, -0.22, -2.25, 0.55, 0.25)                          // second dorsal
+                    || blade(u, w, 2.1, 0.55, 2.3 + 0.15 * Math.sin(t * 0.7), 1.6, 0.42)     // pectoral
+                    || blade(u, w, -1.3, 0.38, 2.3, 0.45, 0.2)
+                    || blade(u, w, -2.4, 0.22, 2.3, 0.4, 0.18)
+                    || blade(u, w, -3.45, 0, -2.5, 2.1 * f, 0.4)                             // tail, tall upper lobe
+                    || blade(u, w, -3.45, 0, 2.25, 1.15 * f, 0.36);
+                if (fins) val = Math.max(val, 0.34);
+                return val;
+            },
+        },
+
+        // Mostly a black shape with one light. The light stutters, then flares and shows the teeth.
+        // It also goes for the cursor.
+        angler: {
+            label: 'Anglerfish',
+            spawn: (S) => ({
+                s: S.h * rand(0.2, 0.24), speed: rand(30, 36), y: rand(0.54, 0.62) * S.h, front: 2.0, reach: 2.6,
+                stalk: [], flare: 0, fl: 0.2, g: -0.1, flareAt: -99, nextFlare: S.t + rand(3, 5), lx: 1.8, ly: -0.95,
+            }),
+            step(v, dt, t, S) {
+                const [mx, my] = local(v, 0.9, 0.05);  // the mouth, to tell how close the cursor is
+                const dx = (S.mouse.x - mx) * v.dir, dy = S.mouse.y - my;
+                const dist = Math.hypot(dx, dy);
+                const near = S.mouse.inside && dx > -30 && dist < 190 ? 1 - dist / 190 : 0;
+
+                if (t > v.nextFlare) { v.flareAt = t; v.nextFlare = t + rand(5, 8); }
+                const fa = t - v.flareAt;
+                const want = Math.max(fa < 1.8 ? Math.pow(Math.sin(Math.PI * fa / 1.8), 0.6) : 0, Math.sqrt(near));
+                v.flare += (want - v.flare) * Math.min(1, dt * 6);
+                v.fl = 0.2 + 0.8 * v.flare;
+                if (Math.sin(t * 23) + Math.sin(t * 37.7) > 1.5) v.fl *= 0.4;  // the light stutters like a dying bulb
+                v.g = -0.1 + 0.22 * v.flare;                                   // the jaw drops as the light comes up
+
+                v.boost = 0.7 + 0.3 * Math.sin(t * 0.7 + v.seed) + 2.2 * near;  // lurks, then lunges
+                const aim = near > 0
+                    ? clamp(Math.atan2(dy, Math.max(20, dx)), -0.45, 0.45)
+                    : 0.06 * Math.sin(t * 0.5 + v.seed);
+                v.tilt += (aim - v.tilt) * Math.min(1, dt * 2);
+
+                v.lx = 1.8 + 0.08 * Math.sin(t * 0.9 + v.seed);
+                v.ly = -0.95 + 0.12 * Math.sin(t * 1.4 + v.seed);
+                v.stalk.length = 0;
+                for (let i = 0; i <= 16; i++) {  // curved rod from the forehead to the lure
+                    const k = i / 16, m = 1 - k;
+                    v.stalk.push(m * m * 0.5 + 2 * m * k * 1.15 + k * k * v.lx, m * m * -0.86 + 2 * m * k * -1.95 + k * k * v.ly);
+                }
+                [v.lsx, v.lsy] = local(v, v.lx, v.ly);
+            },
+            // Returns -1 for parts of the body the light does not reach: those are drawn as a black hole in the water.
+            shape(u, w, v, t) {
+                const fl = v.fl;
+                const dl2 = (u - v.lx) ** 2 + (w - v.ly) ** 2;
+                const glow = Math.max((0.5 + 0.5 * fl) * Math.exp(-dl2 / 0.03), 0.45 * fl * Math.exp(-dl2 / 0.4));
+                const lit = (0.05 + 0.55 * fl) * Math.exp(-dl2 / 2.4);
+                let body = 0, inside = false;
+
+                // fins, each with rays
+                if (u < -1.3 && u > -2.3) {
+                    const k = (-1.3 - u) / 1.0;
+                    const wc = (w - 0.05 - 0.22 * k * Math.sin(t * 2.2 + v.seed)) / (0.18 + 0.62 * k);
+                    if (Math.abs(wc) < 1 && k < 0.86 + 0.14 * Math.cos(wc * 14)) {
+                        inside = true;
+                        body = Math.cos(wc * 14) > 0 ? 0.1 + lit : 0.04 + lit * 0.5;
+                    }
+                }
+                if (u < -0.45 && u > -1.35) {
+                    const arch = 0.62 * Math.sqrt(Math.max(0, 1 - (u + 0.55) ** 2));
+                    const fin = Math.sin(Math.PI * (u + 1.35) / 0.9);
+                    if (w < 0.1 && w > 0.05 - arch - 0.42 * fin) {
+                        inside = true;
+                        body = Math.max(body, Math.sin((u - w * 0.7) * 24) > 0 ? 0.1 + lit : 0.04 + lit * 0.5);
+                    }
+                    if (u < -0.7 && w > 0 && w < 0.05 + arch + 0.32 * fin) {
+                        inside = true;
+                        body = Math.max(body, Math.sin((u + w * 0.7) * 24) > 0 ? 0.1 + lit : 0.04 + lit * 0.5);
+                    }
+                }
+
+                // big round head, smaller body behind it, lower jaw sticking out in front
+                const bh = ((u - 0.2) ** 2 + (w * 1.05) ** 2) / 0.9025;
+                const br = (u + 0.55) ** 2 + ((w - 0.05) / 0.62) ** 2;
+                if (bh < 1 || br < 1 || blade(u, w, 0.1, 0.62, -0.2 + v.g, 1.3, 0.34)) {
+                    inside = true;
+                    body = 0.03 + 0.17 * Math.min(bh, br, 1) ** 3 + lit * 0.9;
+                    if (Math.sin(u * 19 + 1) * Math.sin(w * 23) > 0.72) body += 0.4 * lit;  // warty skin
+                }
+
+                // open mouth: a black wedge with long teeth from both jaws
+                const au = u - 0.25, av = w - 0.2;
+                const rho = Math.hypot(au, av);
+                if (au > 0 && rho < 1.25) {
+                    const ang = Math.atan2(av, au), low = 0.09 + v.g;
+                    if (ang > -0.49 && ang < low) {
+                        inside = true;
+                        body = 0;
+                        if (rho > 0.3 && rho < 1.0 && rho * Math.sin(ang + 0.49) < 0.32 && (rho / 0.17) % 1 < 0.4) body = 0.2 + lit * 1.7;
+                        else if (rho > 0.38 && rho < 1.2 && rho * Math.sin(low - ang) < 0.36 && (rho / 0.17 + 0.5) % 1 < 0.4) body = 0.2 + lit * 1.7;
+                    }
+                }
+
+                const de = Math.hypot(u - 0.62, w + 0.42);  // a pale eye that never goes out
+                if (de < 0.075) body = 0.85;
+                else if (de < 0.16 && inside) body = 0;
+
+                if (blade(u, w, -0.3, 0.3, 2.6 + 0.35 * Math.sin(t * 3 + v.seed), 0.8, 0.3)) {
+                    inside = true;
+                    body = Math.max(body, Math.sin((u + w) * 26) > 0 ? 0.12 + lit : 0.05 + lit * 0.5);  // side fin, paddling
+                }
+
+                const near = (v.thin * 1.6) ** 2;
+                for (let i = 0; i < v.stalk.length; i += 2) {
+                    if ((u - v.stalk[i]) ** 2 + (w - v.stalk[i + 1]) ** 2 < near) { body = Math.max(body, 0.12 + lit); break; }
+                }
+                const out = Math.max(glow, body);
+                return inside && out < 0.1 ? -1 : out;
+            },
+        },
+    };
+
+    function paintVisitor(S, v, kind, t) {
+        const { cols, rows, charW, charH, field, sym, mouse } = S;
+        const R = v.reach * v.s;
+        const x0 = Math.max(0, Math.floor((v.x - R) / charW));
+        const x1 = Math.min(cols - 1, Math.ceil((v.x + R) / charW));
+        const y0 = Math.max(0, Math.floor((v.y - R) / charH));
+        const y1 = Math.min(rows - 1, Math.ceil((v.y + R) / charH));
+        const ca = Math.cos(v.tilt), sa = Math.sin(v.tilt), inv = 1 / v.s;
+        const gain = 1.3 * (v.gain === undefined ? 1 : v.gain);
+        for (let cy = y0; cy <= y1; cy++) {
+            const py = (cy + 0.5) * charH;
+            const dy = py - v.y;
+            for (let cx = x0; cx <= x1; cx++) {
+                const px = (cx + 0.5) * charW;
+                const mx = (px - v.x) * v.dir;  // mirrored when swimming left
+                let val = kind.shape((mx * ca + dy * sa) * inv, (dy * ca - mx * sa) * inv, v, t) * gain;
+                if (val < 0) { S.d.hole[cy * cols + cx] = 1; S.d.holed = true; continue; }  // unlit body: blacked out later
+                if (val <= 0.01) continue;
+                if (val > 0.88) val = 0.88;
+                const m = 1 - Math.hypot(px - mouse.x, py - mouse.y) / 150;
+                if (m > 0) val *= 1 + 0.35 * m;
+                const idx = cy * cols + cx;
+                if (val > field[idx]) { field[idx] = val; sym[idx] = null; }
+            }
+        }
+    }
+
     // ---------- jellyfish ----------
     scenes.jelly = {
         label: 'Jellyfish',
-        note: 'They drift away from the cursor and glow near it. Everything fades out toward the edges of the box.',
+        note: 'They drift away from the cursor and glow near it. Every so often something else swims through behind them.',
+        visitors: Object.keys(VISITORS).map((name) => ({ name, label: VISITORS[name].label })),
         setup(S) {
             const d = S.d;
             d.water = makeWater(S);
+
+            // The jellyfish get the box to themselves first, then one visitor at a time.
+            d.visitors = [];
+            d.hole = new Uint8Array(S.cols * S.rows);
+            d.holed = false;
+            d.dark = 0;       // how far the lights have gone down for the anglerfish
+            d.lamp = null;    // where its lure is
+            d.bag = [];
+            d.nextVisit = S.t + rand(22, 30);
+            d.summon = (name) => {
+                const kind = VISITORS[name];
+                if (!kind) return;
+                const dir = Math.random() < 0.5 ? 1 : -1;
+                const v = Object.assign(
+                    { name, dir, tilt: 0, boost: 1, ph: rand(0, TAU), seed: rand(0, TAU) },
+                    kind.spawn(S));
+                v.thin = 0.55 * S.charH / v.s;
+                v.x = dir > 0 ? -v.front * v.s : S.w + v.front * v.s;  // nose just at the faded edge
+                d.visitors.push(v);
+            };
 
             // Fade toward every edge so the box has no visible border and jellies ease in and out.
             const smooth = (x) => (x >= 1 ? 1 : x <= 0 ? 0 : x * x * (3 - 2 * x));
@@ -200,6 +516,29 @@ window.AsciiScenes = (() => {
         frame(S, dt, t) {
             const d = S.d;
             const { cols, rows, charW, charH, field, mouse } = S;
+
+            // Visitors: a random one once the jellyfish have had a while alone, then every so often.
+            if (!d.visitors.length && t >= d.nextVisit) {
+                if (!d.bag.length) d.bag = Object.keys(VISITORS).sort(() => Math.random() - 0.5);
+                d.summon(d.bag.pop());
+            }
+            for (let i = d.visitors.length - 1; i >= 0; i--) {
+                const v = d.visitors[i];
+                const kind = VISITORS[v.name];
+                kind.step(v, dt, t, S);
+                const sp = v.speed * v.boost;
+                v.x += v.dir * Math.cos(v.tilt) * sp * dt;
+                v.y += Math.sin(v.tilt) * sp * dt;
+                const R = v.reach * (v.s0 || v.s);
+                if (v.x < -R || v.x > S.w + R || v.y < -R || v.y > S.h + R) {
+                    d.visitors.splice(i, 1);
+                    d.nextVisit = t + rand(14, 26);
+                    continue;
+                }
+                paintVisitor(S, v, kind, t);
+                if (kind.extra) kind.extra(S, v, t, dt);
+            }
+
             for (const j of d.jellies) {
                 // Each pulse of the bell pushes the jelly up; drag and a slow sink pull it back.
                 j.phase += j.rate * dt;
@@ -268,15 +607,37 @@ window.AsciiScenes = (() => {
                         const m = 1 - Math.hypot(px - mouse.x, py - mouse.y) / 150;
                         if (m > 0) val *= 1 + 0.35 * m;  // glow near the cursor
                         const idx = cy * cols + cx;
-                        if (val > field[idx]) field[idx] = val;
+                        if (val > field[idx]) { field[idx] = val; S.sym[idx] = null; }
                     }
                 }
             }
             drawWater(S, t, d.water);
 
+            // The unlit parts of the anglerfish are a black shape in the water.
+            if (d.holed) {
+                for (let i = 0; i < d.hole.length; i++) {
+                    if (d.hole[i]) { if (field[i] < 0.2) field[i] = 0; d.hole[i] = 0; }
+                }
+                d.holed = false;
+            }
+
+            // While it is in the box the lights go down everywhere except around its lure.
+            const ang = d.visitors.find((v) => v.name === 'angler' && v.lsx !== undefined);
+            if (ang) d.lamp = { x: ang.lsx, y: ang.lsy, r: ang.s * (1.9 + 0.9 * ang.fl) };
+            const lampOn = ang && ang.x > -ang.s * 2 && ang.x < S.w + ang.s * 2;
+            d.dark += ((lampOn ? 1 : 0) - d.dark) * Math.min(1, dt * 0.8);
+            const dim = d.dark > 0.01 && d.lamp ? 0.68 * d.dark : 0;
+
             for (let r = 0; r < rows; r++) {
                 const fy = d.fadeY[r];
-                for (let cx = 0; cx < cols; cx++) field[r * cols + cx] *= fy * d.fadeX[cx];
+                for (let cx = 0; cx < cols; cx++) {
+                    let f = fy * d.fadeX[cx];
+                    if (dim) {
+                        const lx = (cx + 0.5) * charW - d.lamp.x, ly = (r + 0.5) * charH - d.lamp.y;
+                        f *= 1 - dim * (1 - Math.exp(-(lx * lx + ly * ly) / (d.lamp.r * d.lamp.r)));
+                    }
+                    field[r * cols + cx] *= f;
+                }
             }
         },
     };
