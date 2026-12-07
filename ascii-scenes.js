@@ -320,6 +320,7 @@ window.AsciiScenes = (() => {
         // It also goes for the cursor.
         angler: {
             label: 'Anglerfish',
+            rare: 0.1,  // comes up about 1 time in 10; the others share the rest
             spawn: (S) => ({
                 s: S.h * rand(0.2, 0.24), speed: rand(30, 36), y: rand(0.54, 0.62) * S.h, front: 2.0, reach: 2.6,
                 stalk: [], flare: 0, fl: 0.2, g: -0.1, flareAt: -99, nextFlare: S.t + rand(3, 5), lx: 1.8, ly: -0.95,
@@ -454,7 +455,7 @@ window.AsciiScenes = (() => {
     // ---------- jellyfish ----------
     scenes.jelly = {
         label: 'Jellyfish',
-        note: 'They drift away from the cursor and glow near it. Every so often they clear out and something bigger swims through, then they come back.',
+        note: 'They drift away from the cursor and glow near it. Once they have all floated out of the top, something bigger swims through, then a new group rises.',
         visitors: Object.keys(VISITORS).map((name) => ({ name, label: VISITORS[name].label })),
         setup(S) {
             const d = S.d;
@@ -469,8 +470,6 @@ window.AsciiScenes = (() => {
             d.dark = 0;       // how far the lights have gone down for the anglerfish
             d.lamp = null;    // where its lure is
             d.bag = [];
-            d.nextVisit = S.t + rand(9, 13);
-            d.arrived = -99;  // when the last group of jellyfish faded back in
             d.summon = (name) => { if (VISITORS[name]) d.queue.push(name); };
             d.enter = (name) => {
                 const kind = VISITORS[name];
@@ -492,8 +491,8 @@ window.AsciiScenes = (() => {
             for (let c = 0; c < S.cols; c++) d.fadeX[c] = smooth(Math.min(c + 0.5, S.cols - c - 0.5) * S.charW / fw);
             for (let r = 0; r < S.rows; r++) d.fadeY[r] = smooth(Math.min(r + 0.5, S.rows - r - 0.5) * S.charH / fh);
 
-            d.make = (x, y) => {
-                const s = S.h * rand(0.13, 0.22);  // bell radius in px
+            d.make = (x, y, small = 0.13) => {
+                const s = S.h * rand(small, 0.22);  // bell radius in px
                 const strands = [];
                 const thin = 6 + Math.floor(Math.random() * 3);
                 for (let i = 0; i < thin; i++) {
@@ -515,39 +514,47 @@ window.AsciiScenes = (() => {
             for (let i = 0; i < n; i++) {
                 d.jellies.push(d.make((i + rand(0.25, 0.75)) * S.w / n, rand(0.25, 1.0) * S.h));
             }
-            // A fresh group fading in across the lower part of the box, for after a visitor has gone.
+            // A fresh group rising in from under the box, for after a visitor has gone.
+            // No tiny ones here: the smallest are the slowest and would hold up the next visitor.
             d.wave = () => {
                 d.jellies = [];
                 for (let i = 0; i < n; i++) {
-                    d.jellies.push(d.make((i + rand(0.25, 0.75)) * S.w / n, rand(0.45, 1.05) * S.h));
+                    const j = d.make((i + rand(0.25, 0.75)) * S.w / n, 0, 0.16);
+                    j.y = S.h + j.s * rand(0.3, 1.0);
+                    d.jellies.push(j);
                 }
-                d.arrived = S.t;
             };
         },
         frame(S, dt, t) {
             const d = S.d;
             const { cols, rows, charW, charH, field, mouse } = S;
 
-            // Taking turns. When a visitor is due the jellyfish swim off upward and fade, and only then does it come in.
-            if (!d.queue.length && !d.visitors.length && t >= d.nextVisit) {
-                if (!d.bag.length) d.bag = Object.keys(VISITORS).sort(() => Math.random() - 0.5);
-                d.queue.push(d.bag.pop());
+            // Taking turns. The jellyfish drift up and out of the top at their own pace, and only when the
+            // last one has gone does the next visitor come in. Nothing is hurried or faded.
+            const allOut = d.jellies.every((j) => j.y < -j.s * 2);  // bell gone, tentacle tips lost in the fade
+            if (!d.queue.length && !d.visitors.length && allOut) {
+                let pick = Object.keys(VISITORS).find((k) => VISITORS[k].rare && Math.random() < VISITORS[k].rare);
+                if (!pick) {
+                    if (!d.bag.length) d.bag = Object.keys(VISITORS).filter((k) => !VISITORS[k].rare).sort(() => Math.random() - 0.5);
+                    pick = d.bag.pop();
+                }
+                d.enter(pick);
             }
+            // A visitor asked for by hand (the preview buttons) does not wait: the jellyfish fade out quickly first.
+            let jellyFade = 1;
             if (d.queue.length) {
-                if (d.visitors.length || !d.jellies.length) {
+                if (d.visitors.length || allOut) {
                     while (d.queue.length) d.enter(d.queue.shift());
                     d.leaving = -1;
                 } else if (d.leaving < 0) {
                     d.leaving = t;
                 }
             }
-            let jellyFade = clamp((t - d.arrived) / 2, 0, 1);
             if (d.leaving >= 0) {
-                const gone = t - d.leaving;
-                jellyFade *= clamp(1 - (gone - 1.2) / 1.8, 0, 1);
-                if (gone >= 3) { d.jellies = []; d.leaving = -1; }
+                jellyFade = clamp(1 - (t - d.leaving) / 1.5, 0, 1);
+                if (jellyFade <= 0) { d.jellies = []; d.leaving = -1; }
             }
-            const hurry = d.leaving >= 0 ? 70 : 0;
+
             for (let i = d.visitors.length - 1; i >= 0; i--) {
                 const v = d.visitors[i];
                 const kind = VISITORS[v.name];
@@ -558,10 +565,7 @@ window.AsciiScenes = (() => {
                 const R = v.reach * (v.s0 || v.s);
                 if (v.x < -R || v.x > S.w + R || v.y < -R || v.y > S.h + R) {
                     d.visitors.splice(i, 1);
-                    if (!d.visitors.length && !d.queue.length) {
-                        d.wave();                           // the jellyfish come back
-                        d.nextVisit = t + rand(9, 13);      // and get this long before the next visitor
-                    }
+                    if (!d.visitors.length && !d.queue.length) d.wave();  // the jellyfish come back
                     continue;
                 }
                 paintVisitor(S, v, kind, t);
@@ -572,7 +576,7 @@ window.AsciiScenes = (() => {
                 // Each pulse of the bell pushes the jelly up; drag and a slow sink pull it back.
                 j.phase += j.rate * dt;
                 const thrust = Math.max(0, Math.cos(j.phase));
-                j.vy += (-45 * thrust * (j.s / 40) + 2 - hurry - 1.5 * j.vy) * dt;
+                j.vy += (-45 * thrust * (j.s / 40) + 2 - 1.5 * j.vy) * dt;
                 let ax = (Math.sin(t * 0.2 + j.sway) * 5 - j.vx) * 0.8;
                 const mdx = j.x - mouse.x;
                 const mdy = (j.y - j.s * 0.3) - mouse.y;
@@ -581,11 +585,7 @@ window.AsciiScenes = (() => {
                 j.vx += ax * dt;
                 j.x += j.vx * dt;
                 j.y += j.vy * dt;
-                if (j.y < -j.s * 2.9 && d.leaving < 0) {
-                    const fresh = d.make(rand(0.05, 0.95) * S.w, 0);
-                    fresh.y = S.h + fresh.s;
-                    Object.assign(j, fresh);
-                }
+                if (j.y < -j.s * 3) continue;  // out of the top; it waits there until the next group
                 if (j.x < -j.s * 1.5) j.x = S.w + j.s * 1.5;
                 else if (j.x > S.w + j.s * 1.5) j.x = -j.s * 1.5;
 
