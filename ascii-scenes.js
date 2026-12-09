@@ -320,7 +320,7 @@ window.AsciiScenes = (() => {
         // It also goes for the cursor.
         angler: {
             label: 'Anglerfish',
-            rare: 0.1,  // comes up about 1 time in 10; the others share the rest
+            rare: 0.03,  // comes up about 1 time in 33; the others share the rest
             spawn: (S) => ({
                 s: S.h * rand(0.2, 0.24), speed: rand(30, 36), y: rand(0.54, 0.62) * S.h, front: 2.0, reach: 2.6,
                 stalk: [], flare: 0, fl: 0.2, g: -0.1, flareAt: -99, nextFlare: S.t + rand(3, 5), lx: 1.8, ly: -0.95,
