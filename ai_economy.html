@@ -39,6 +39,31 @@
             --color-muted: #6b6b6b;
             --color-link: #4A90E2;
             --color-bg: #fff;
+            --fig-bg: #fafafa;
+            --fig-border: #e6e6e6;
+            --fig-grid: #ececec;
+            --fig-axis: #c6c6c6;
+            --fig-accent: #002FA7;
+            --fig-accent-soft: rgba(0, 47, 167, 0.08);
+            --fig-c1: #2b2b2b;
+            --fig-c2: #2f6690;
+            --fig-c3: #b5651d;
+            --fig-c4: #2d7a5b;
+            --fig-neg: #b85c42;
+        }
+
+        :root.dark {
+            --fig-bg: #181818;
+            --fig-border: #2c2c2c;
+            --fig-grid: #252525;
+            --fig-axis: #4a4a4a;
+            --fig-accent: #7aa5eb;
+            --fig-accent-soft: rgba(122, 165, 235, 0.12);
+            --fig-c1: #d8d8d8;
+            --fig-c2: #7aa5eb;
+            --fig-c3: #e09f5a;
+            --fig-c4: #6bc49c;
+            --fig-neg: #e0826a;
         }
 
         * {
@@ -194,6 +219,79 @@
             color: var(--color-text);
         }
 
+        .essay-figure {
+            margin: 36px 0 40px;
+            padding: 22px 24px 20px;
+            background: var(--fig-bg);
+            border: 1px solid var(--fig-border);
+            border-radius: 6px;
+        }
+
+        .figure-label {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--color-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            margin-bottom: 18px;
+        }
+
+        .essay-figure svg {
+            display: block;
+            width: 100%;
+            height: auto;
+            overflow: visible;
+        }
+
+        .essay-figure figcaption {
+            margin-top: 14px;
+            font-family: var(--font-main);
+            font-size: 13px;
+            line-height: 1.5;
+            color: var(--color-muted);
+        }
+
+        /* Diagram 01: Ecosystem stack */
+        .stack-diagram {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .stack-layer {
+            display: grid;
+            grid-template-columns: 168px 1fr;
+            align-items: baseline;
+            gap: 16px;
+            padding: 13px 16px;
+            border: 1px solid var(--fig-border);
+            border-radius: 4px;
+            background: var(--color-bg);
+        }
+
+        .stack-layer.stack-core {
+            border-color: var(--fig-accent);
+            background: var(--fig-accent-soft);
+        }
+
+        .stack-name {
+            font-family: var(--font-main);
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--color-text);
+        }
+
+        .stack-layer.stack-core .stack-name {
+            color: var(--fig-accent);
+        }
+
+        .stack-desc {
+            font-family: var(--font-main);
+            font-size: 14px;
+            line-height: 1.45;
+            color: var(--color-muted);
+        }
+
         .post-notes {
             margin-top: 56px;
             padding-top: 28px;
@@ -263,6 +361,15 @@
             .post-content {
                 font-size: 18px;
             }
+
+            .essay-figure {
+                padding: 16px 16px 14px;
+            }
+
+            .stack-layer {
+                grid-template-columns: 1fr;
+                gap: 4px;
+            }
         }
     </style>
 </head>
@@ -306,6 +413,29 @@
                 <p>
                     That's a fair snapshot of where things stand today. It tells you much less about where economic activity will actually settle once intelligence gets cheaper, better, and everywhere. For that, the history of computing is a good place to start.
                 </p>
+
+                <figure class="essay-figure">
+                    <div class="figure-label">01 / The AI economy today</div>
+                    <div class="stack-diagram">
+                        <div class="stack-layer">
+                            <span class="stack-name">Diffusion</span>
+                            <span class="stack-desc">Applications, services, industry workflows, intelligent products</span>
+                        </div>
+                        <div class="stack-layer stack-core">
+                            <span class="stack-name">Frontier models</span>
+                            <span class="stack-desc">Training, post-training, inference, general-purpose intelligence</span>
+                        </div>
+                        <div class="stack-layer">
+                            <span class="stack-name">Knowledge inputs</span>
+                            <span class="stack-desc">Human expertise, data, evaluation, research institutions</span>
+                        </div>
+                        <div class="stack-layer">
+                            <span class="stack-name">Physical inputs</span>
+                            <span class="stack-desc">Accelerators, memory, networking, data centers, energy</span>
+                        </div>
+                    </div>
+                    <figcaption>A conceptual map of the economic ecosystem, not a ranking of its market sizes. Firms may occupy multiple layers.</figcaption>
+                </figure>
 
                 <h2>From artillery trajectories to the smartphone</h2>
 
@@ -351,8 +481,57 @@
                     Software development is a telling case. Software was the layer that turned raw computation into economic output. Now AI can write that layer itself—producing the abstraction through which the last general-purpose technology spread. The two revolutions are compounding on top of each other.
                 </p>
 
+                <figure class="essay-figure">
+                    <div class="figure-label">02 / The price of a fixed capability</div>
+                    <svg viewBox="0 0 620 288" role="img" aria-label="Logarithmic chart showing inference price for GPT-3.5-equivalent MMLU performance dropping 286x from $20 per million tokens in November 2022 to $0.07 in October 2024">
+                        <!-- Log gridlines: $100=34, $10=94, $1=154, $0.10=214 (60px per decade) -->
+                        <g stroke="var(--fig-grid)" stroke-width="1">
+                            <line x1="68" y1="34" x2="584" y2="34" />
+                            <line x1="68" y1="94" x2="584" y2="94" />
+                            <line x1="68" y1="154" x2="584" y2="154" />
+                            <line x1="68" y1="214" x2="584" y2="214" />
+                        </g>
+
+                        <!-- Y-axis labels -->
+                        <g fill="var(--color-muted)" font-family="var(--font-mono)" font-size="12" text-anchor="end">
+                            <text x="58" y="38">$100</text>
+                            <text x="58" y="98">$10</text>
+                            <text x="58" y="158">$1</text>
+                            <text x="58" y="218">$0.10</text>
+                        </g>
+
+                        <!-- X-axis -->
+                        <line x1="68" y1="248" x2="584" y2="248" stroke="var(--fig-axis)" stroke-width="1" />
+                        <g stroke="var(--fig-axis)" stroke-width="1">
+                            <line x1="158" y1="248" x2="158" y2="254" />
+                            <line x1="498" y1="248" x2="498" y2="254" />
+                        </g>
+                        <g fill="var(--color-muted)" font-family="var(--font-mono)" font-size="12" text-anchor="middle">
+                            <text x="158" y="272">Nov 2022</text>
+                            <text x="498" y="272">Oct 2024</text>
+                        </g>
+
+                        <!-- Illustrative dashed connector -->
+                        <line x1="158" y1="76" x2="498" y2="223" stroke="var(--fig-accent)" stroke-width="2" stroke-dasharray="6 5" opacity="0.7" />
+
+                        <!-- Data endpoints: $20 -> y=76, $0.07 -> y=223 -->
+                        <circle cx="158" cy="76" r="5.5" fill="var(--fig-accent)" stroke="var(--fig-bg)" stroke-width="2" />
+                        <circle cx="498" cy="223" r="5.5" fill="var(--fig-accent)" stroke="var(--fig-bg)" stroke-width="2" />
+
+                        <!-- Endpoint labels -->
+                        <text x="158" y="60" fill="var(--color-text)" font-family="var(--font-main)" font-size="15" font-weight="600" text-anchor="middle">$20</text>
+                        <text x="512" y="227" fill="var(--color-text)" font-family="var(--font-main)" font-size="15" font-weight="600" text-anchor="start">$0.07</text>
+
+                        <!-- Callout -->
+                        <line x1="364" y1="86" x2="364" y2="132" stroke="var(--fig-accent)" stroke-width="2.5" />
+                        <text x="376" y="112" fill="var(--fig-accent)" font-family="var(--font-main)" font-size="28" font-weight="600" letter-spacing="-0.02em">286×</text>
+                        <text x="376" y="130" fill="var(--color-muted)" font-family="var(--font-main)" font-size="13">lower price per million tokens</text>
+                    </svg>
+                    <figcaption>Historical endpoints for models matching GPT-3.5's MMLU score; logarithmic price axis. Dashed connector is illustrative, not intermediate observations. Comparable benchmark performance is not identical overall intelligence. Source: Stanford AI Index 2025.<sup><a href="#note-4">[4]</a></sup></figcaption>
+                </figure>
+
                 <p>
-                    Meanwhile, the cost of an already-achieved level of capability can collapse even while pushing the frontier demands immense capital. Between November 2022 and October 2024, the inference price for models matching GPT-3.5's MMLU score fell 286-fold, from $20 to $0.07 per million tokens.<sup><a href="#note-4">[4]</a></sup> Matching a benchmark isn't identical to matching overall intelligence, of course, but the direction is unmistakable. That dynamic creates two economies running in parallel: one racing to invent capabilities that don't exist yet, and another consuming the ones that just became cheap.
+                    Meanwhile, the cost of an already-achieved level of capability can collapse even while pushing the frontier demands immense capital. That dynamic creates two economies running in parallel: one racing to invent capabilities that don't exist yet, and another consuming the ones that just became cheap.
                 </p>
 
                 <h2>Where did the money go?</h2>
@@ -393,6 +572,46 @@
                     Instead of trying to pick winning companies, it's more useful to ask which sectors expand as the bottleneck shifts. The four phases below are a framework for thinking about the economy, not a calendar or a market forecast:
                 </p>
 
+                <figure class="essay-figure">
+                    <div class="figure-label">03 / How the composition of opportunity may change</div>
+                    <svg viewBox="0 0 620 258" role="img" aria-label="Four overlapping conceptual waves from earlier adoption to deeper diffusion: Frontier inputs, Deployment, Labor and services, and Industry redesign">
+                        <!-- Subtle fills under each wave -->
+                        <path d="M 24 216 L 24 196 C 58 190, 82 94, 118 94 C 164 94, 212 162, 315 186 C 415 204, 510 208, 592 210 L 592 216 Z" fill="var(--fig-c1)" opacity="0.06" />
+                        <path d="M 44 216 C 138 212, 186 110, 242 110 C 302 110, 355 170, 455 194 C 515 206, 555 210, 592 212 L 592 216 Z" fill="var(--fig-c2)" opacity="0.07" />
+                        <path d="M 145 216 C 245 212, 310 74, 378 74 C 446 74, 505 148, 592 184 L 592 216 Z" fill="var(--fig-c3)" opacity="0.07" />
+                        <path d="M 255 216 C 365 212, 438 50, 520 50 C 556 50, 578 64, 592 80 L 592 216 Z" fill="var(--fig-c4)" opacity="0.08" />
+
+                        <!-- Wave strokes -->
+                        <path d="M 24 196 C 58 190, 82 94, 118 94 C 164 94, 212 162, 315 186 C 415 204, 510 208, 592 210" fill="none" stroke="var(--fig-c1)" stroke-width="2.2" stroke-linecap="round" />
+                        <path d="M 44 214 C 138 210, 186 110, 242 110 C 302 110, 355 170, 455 194 C 515 206, 555 210, 592 212" fill="none" stroke="var(--fig-c2)" stroke-width="2.2" stroke-linecap="round" />
+                        <path d="M 145 215 C 245 212, 310 74, 378 74 C 446 74, 505 148, 592 184" fill="none" stroke="var(--fig-c3)" stroke-width="2.2" stroke-linecap="round" />
+                        <path d="M 255 215 C 365 212, 438 50, 520 50 C 556 50, 578 64, 592 80" fill="none" stroke="var(--fig-c4)" stroke-width="2.2" stroke-linecap="round" />
+
+                        <!-- Peak markers -->
+                        <circle cx="118" cy="94" r="3.5" fill="var(--fig-c1)" />
+                        <circle cx="242" cy="110" r="3.5" fill="var(--fig-c2)" />
+                        <circle cx="378" cy="74" r="3.5" fill="var(--fig-c3)" />
+                        <circle cx="520" cy="50" r="3.5" fill="var(--fig-c4)" />
+
+                        <!-- Direct curve labels -->
+                        <g font-family="var(--font-main)" font-size="13" font-weight="500" text-anchor="middle">
+                            <text x="118" y="78" fill="var(--fig-c1)">Frontier inputs</text>
+                            <text x="242" y="94" fill="var(--fig-c2)">Deployment</text>
+                            <text x="378" y="58" fill="var(--fig-c3)">Labor &amp; services</text>
+                            <text x="520" y="34" fill="var(--fig-c4)">Industry redesign</text>
+                        </g>
+
+                        <!-- X-axis with directional arrow -->
+                        <line x1="24" y1="216" x2="594" y2="216" stroke="var(--fig-axis)" stroke-width="1.2" />
+                        <path d="M 588 212 L 595 216 L 588 220" fill="none" stroke="var(--fig-axis)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+                        <g fill="var(--color-muted)" font-family="var(--font-mono)" font-size="12">
+                            <text x="24" y="242" text-anchor="start">Earlier adoption</text>
+                            <text x="594" y="242" text-anchor="end">Deeper diffusion</text>
+                        </g>
+                    </svg>
+                    <figcaption>Illustrative relative opportunity curves only. Their heights, shapes and timing are hypothetical; they are not market estimates, nor do they imply that earlier sectors shrink in absolute terms.</figcaption>
+                </figure>
+
                 <ol class="phases">
                     <li>
                         <strong>Producing intelligence.</strong> Semiconductors, memory, networking, electricity, data centers, research, expert data, and evaluation. Growth is driven by the scarcity of frontier capabilities.
@@ -417,6 +636,60 @@
                 <p>
                     Erik Brynjolfsson, Daniel Rock, and Chad Syverson's work on the productivity J-curve explains why general-purpose technologies often look underwhelming in economic statistics before their payoff appears. Capturing the gains requires heavy complementary investment—organizational redesign, new processes, retrained teams—most of which is intangible and poorly measured, making productivity look slower at first before the returns show up.<sup><a href="#note-7">[7]</a></sup>
                 </p>
+
+                <figure class="essay-figure">
+                    <div class="figure-label">04 / The productivity J-curve</div>
+                    <svg viewBox="0 0 620 314" role="img" aria-label="Conceptual productivity J-curve showing conventional measured productivity dipping below intangible-adjusted productivity while building complementary assets, then rising above while harvesting their benefits">
+                        <!-- Phase divider -->
+                        <line x1="296" y1="40" x2="296" y2="274" stroke="var(--fig-axis)" stroke-width="1" stroke-dasharray="4 4" />
+
+                        <!-- Phase headers -->
+                        <g fill="var(--color-muted)" font-family="var(--font-main)" font-size="13" font-weight="500" text-anchor="middle">
+                            <text x="168" y="26">Build complementary assets</text>
+                            <text x="446" y="26">Harvest their benefits</text>
+                        </g>
+
+                        <!-- Shaded measurement wedges -->
+                        <path d="M 38 166 C 102 224, 156 238, 198 228 C 242 218, 270 184, 296 152 L 38 166 Z" fill="var(--fig-neg)" opacity="0.12" />
+                        <path d="M 296 152 C 332 106, 386 74, 444 76 C 502 78, 548 96, 586 112 L 586 136 L 296 152 Z" fill="var(--fig-accent)" opacity="0.11" />
+
+                        <!-- Intangible-adjusted (true) productivity growth -->
+                        <line x1="38" y1="166" x2="586" y2="136" stroke="var(--color-muted)" stroke-width="1.8" stroke-dasharray="6 4" />
+
+                        <!-- Conventional measured productivity J-curve -->
+                        <path d="M 38 166 C 102 224, 156 238, 198 228 C 242 218, 270 184, 296 152 C 332 106, 386 74, 444 76 C 502 78, 548 96, 586 112" fill="none" stroke="var(--fig-accent)" stroke-width="2.4" stroke-linecap="round" />
+
+                        <!-- Crossover point -->
+                        <circle cx="296" cy="152" r="4" fill="var(--fig-bg)" stroke="var(--fig-accent)" stroke-width="2" />
+
+                        <!-- Wedge measurement bracket inside trough -->
+                        <g stroke="var(--color-muted)" stroke-width="1" opacity="0.65">
+                            <line x1="176" y1="163" x2="176" y2="180" />
+                            <line x1="176" y1="205" x2="176" y2="225" />
+                            <line x1="172" y1="163" x2="180" y2="163" />
+                            <line x1="172" y1="225" x2="180" y2="225" />
+                        </g>
+                        <text x="176" y="197" fill="var(--color-text)" font-family="var(--font-mono)" font-size="11" text-anchor="middle">Measurement wedge</text>
+
+                        <!-- Region labels -->
+                        <text x="176" y="254" fill="var(--fig-neg)" font-family="var(--font-main)" font-size="13" font-weight="500" text-anchor="middle">Measured growth understated</text>
+                        <text x="444" y="60" fill="var(--fig-accent)" font-family="var(--font-main)" font-size="13" font-weight="500" text-anchor="middle">Measured growth overstated</text>
+
+                        <!-- X-axis -->
+                        <line x1="38" y1="274" x2="586" y2="274" stroke="var(--fig-axis)" stroke-width="1.2" />
+                        <path d="M 580 270 L 587 274 L 580 278" fill="none" stroke="var(--fig-axis)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" />
+
+                        <!-- Legend + X-axis title -->
+                        <g font-family="var(--font-mono)" font-size="11.5" fill="var(--color-muted)">
+                            <line x1="38" y1="296" x2="56" y2="296" stroke="var(--fig-accent)" stroke-width="2.2" />
+                            <text x="62" y="300">Measured</text>
+                            <line x1="138" y1="296" x2="156" y2="296" stroke="var(--color-muted)" stroke-width="1.8" stroke-dasharray="4 3" />
+                            <text x="162" y="300">Intangible-adjusted</text>
+                            <text x="586" y="300" text-anchor="end">Time since adoption</text>
+                        </g>
+                    </svg>
+                    <figcaption>Conceptual illustration of the gap between conventional and intangible-adjusted productivity growth; not observed AI data. Based on Brynjolfsson, Rock &amp; Syverson (2021).</figcaption>
+                </figure>
 
                 <p>
                     A law firm doesn't automatically become twice as productive because its lawyers can draft contracts in half the time. Billing structures, client relationships, liability, review requirements, and incentives were all built around the old cost of legal work. The institution itself has to change.
